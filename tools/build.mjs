@@ -22,6 +22,7 @@ const hymns = await import(pathToFileURL(join(SITE, 'content/hymns.mjs')).href);
 const sitePages = await import(pathToFileURL(join(SITE, 'content/pages.mjs')).href);
 const rotation = await import(pathToFileURL(join(ROOT, 'tools/hymn-rotation.mjs')).href);
 const modern = await import(pathToFileURL(join(ROOT, 'tools/modern.mjs')).href);
+const churchYear = await import(pathToFileURL(join(ROOT, 'tools/church-year.mjs')).href);
 const OUT = join(ROOT, 'web');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -113,7 +114,8 @@ function renderOffice(key) {
     <p class="source">${kind('arrangement')}Waterside continuous-reading plan · <button type="button" class="linkish" data-open="about">how the plan works</button></p>
     <div class="appointed"><strong>Read today</strong><span data-slot="lesson-ref"></span></div>
     <p class="rubric short-only">In the shorter form, a few verses are enough.</p>
-    <div data-slot="lesson"></div>`)}
+    <div data-slot="lesson"></div>
+    <div data-slot="season-reading"></div>`)}
   ${part(id('canticle'), 'Canticle', '<p class="rubric">After the lesson, all say or sing together:</p>' + (sameCanticle ? cant(o.canticle.weekday) : both(cant, o.canticle)))}
   ${o.canticle2 ? part(id('canticle2'), 'Second canticle', cant(o.canticle2), 'full-only') : ''}
   ${part(id('creed'), "The Apostles’ Creed", `<p class="rubric">All stand, and say together:</p>${dual(`${src('historic', t.creed.source)}${t.creed.text.map((x) => `<p>${esc(x)}</p>`).join('')}${note('Notes on the words', esc(t.creed.note))}`, `${msrc('The Apostles’ Creed as in the Book of Common Prayer (1662)')}${modern.texts.creed.text.map((x) => `<p>${esc(x)}</p>`).join('')}${note('Notes on the words', esc(modern.texts.creed.note))}`)}`, 'full-only')}
@@ -121,6 +123,7 @@ function renderOffice(key) {
     <p class="rubric">All kneel (or bow heads) for the prayers.</p>
     <h4>The Lord’s Prayer</h4>${src('historic', t.lordsPrayer.source)}<p>${esc(t.lordsPrayer.text)}</p>
     <div class="full-only"><h4>Suffrages</h4>${dual(`${src('historic', t.suffrages.source)}${lines(t.suffrages.lines)}`, `${msrc(t.suffrages.source)}${lines(modern.texts.suffrages)}`)}</div>
+    <div data-slot="season-collect"></div>
     ${both((cs) => cs.map((c, i) => `<div class="${i ? 'full-only' : ''}">${collectBlock(c)}</div>`).join(''), o.collects)}
     <div class="full-only">
       <h4>Intercessions</h4>${src('original', t.intercessions.source)}
@@ -160,6 +163,10 @@ const resolveHymn = (h) => {
 const hymnPlan = { anchor: rotation.ANCHOR_MONDAY, morning: rotation.morning.map(resolveHymn), evening: rotation.evening.map(resolveHymn) };
 if (hymnPlan.morning.length !== hymnPlan.evening.length) throw new Error('The morning and evening hymn lists must be the same length');
 
+for (const ref of churchYear.allRefs()) {
+  const m = /^(.+?) (\d+):(\d+)-(\d+)$/.exec(ref);
+  if (!m || !(KJV[m[1]] || [])[+m[2] - 1] || !KJV[m[1]][+m[2] - 1][+m[4] - 1]) throw new Error(`Seasonal reading ${ref} is not in the KJV data`);
+}
 const plan = { epoch: off.PLAN_EPOCH, psalter: off.psalter, ot: off.otBooks, nt: off.ntBooks, gloria: off.canticles.gloria, gloriaModern: modern.canticles.gloria };
 
 // The mark is inlined: a file:// page in a WebView cannot load a CSS mask from a separate file.
@@ -209,6 +216,7 @@ ${css}
 
 <main id="office-root" class="office">
   <p class="notice sunday-only">Today is the Lord’s Day. The Office takes its Sunday form: a resurrection sentence, the Te Deum, and a collect for the Lord’s Day.</p>
+  <div data-slot="season-notice"></div>
   ${renderOffice('morning')}
   ${renderOffice('evening')}
   <footer class="notices">
@@ -271,7 +279,7 @@ ${css}
     <p><strong>Psalms.</strong> The Book of Common Prayer (1662) divides the 150 psalms over thirty days, morning and evening, so that the whole psalter is read every month. The app follows that table exactly.</p>
     <p><strong>Lessons.</strong> One chapter of the Old Testament at Morning Prayer and one of the New Testament at Evening Prayer, read in order from Genesis and Matthew, beginning 1 January 2026. This is a Waterside plan, modelled on the Reformed practice of reading Scripture continuously, book by book; it is not the 1662 calendar of lessons. If you miss a day, read on from the day’s chapter; nothing is lost by skipping ahead or catching up.</p>
     <p><strong>Hymns.</strong> One morning hymn and one evening hymn are sung every day for a week, Monday to Sunday, so that a household learns them by heart. The rotation runs ${hymnPlan.morning.length} weeks and then begins again, so each hymn comes round four times a year. Every hymn is in the Trinity Hymnal (1990), and its number there is given. The words printed are the original public-domain texts, which sometimes differ slightly from the hymnal’s. Each hymn links to YouTube to help you learn an unfamiliar tune (needs a connection).</p>
-    <p><strong>The Church year.</strong> Seasonal collects and readings for Advent, Christmas, Lent, and Easter are not yet included.</p>
+    <p><strong>The Church year.</strong> In Advent (from the Sunday nearest 30 November until Christmas Eve) the collect of the week is said first among the collects, with the collect of the First Sunday in Advent each day after it, as the 1662 rubric directs. The Epistle and Gospel appointed for the Sunday are read through the week after the day’s lesson: the Epistle at Morning Prayer and the Gospel at Evening Prayer. The psalms and the continuous reading carry on as usual. Seasonal collects and readings for Christmas, Lent, and Easter are not yet included.</p>
     ${psalterTable()}
     <p class="small">Everything here works without an internet connection. The app keeps your settings on this phone and sends nothing anywhere.</p>
     <p class="small">Daily Office ${esc(version)} · © <span data-year>2026</span> Waterside Press. Feedback: <a href="mailto:atashworth@gmail.com?subject=Daily%20Office%20app">atashworth@gmail.com</a></p>
@@ -286,7 +294,7 @@ ${css}
   </div>
 </div>
 
-<script>window.OFFICE_PLAN = ${JSON.stringify(plan)}; window.OFFICE_HYMNS = ${JSON.stringify(hymnPlan)};</script>
+<script>window.OFFICE_PLAN = ${JSON.stringify(plan)}; window.OFFICE_HYMNS = ${JSON.stringify(hymnPlan)}; window.OFFICE_SEASONS = ${JSON.stringify(churchYear.seasons)};</script>
 <script src="kjv.js"></script>
 <script>
 ${js}

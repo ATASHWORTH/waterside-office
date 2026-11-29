@@ -10,8 +10,8 @@ android {
         applicationId 'com.watersidepress.office'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '1.8'
+        versionCode 10
+        versionName '1.9'
     }
 
     // The page built by tools/build.mjs is bundled into the app, so it works offline.

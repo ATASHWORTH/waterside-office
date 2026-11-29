@@ -87,6 +87,7 @@ p { margin: 0 0 1rem; }
 /* ---------- The Office ---------- */
 .office { font-size: calc(18px * var(--reading-scale)); max-width: 40rem; margin: 0 auto; padding: 0 var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 40px); }
 .notice { font-family: var(--sans); font-size: .9em; background: var(--linen); border-left: 3px solid var(--forest); padding: .7rem .9rem; margin: 1rem 0 0; }
+.notice.season { border-left-color: #6b4c8a; }
 .office-title { text-align: center; padding: 1.6rem 0 .6rem; }
 .office-title h2 { margin: 0; font-size: 2.1em; }
 .office-title .meta { margin: .2rem 0 0; }

@@ -178,6 +178,49 @@
     return 'the Prophet ' + b; // Isaiah … Malachi
   }
 
+  // ── The Church year ──
+  // Advent Sunday is the Sunday nearest 30 November (the fourth Sunday before Christmas Day).
+  // Advent runs from then until Christmas Eve. Other seasons are added in tools/church-year.mjs.
+  var SEASONS = window.OFFICE_SEASONS || {};
+  function adventSunday(y) {
+    var xmas = new Date(y, 11, 25), back = xmas.getDay() || 7;
+    return new Date(y, 11, 25 - back - 21);
+  }
+  function seasonOf(d) {
+    var start = adventSunday(d.getFullYear());
+    if (SEASONS.advent && d >= start && d < new Date(d.getFullYear(), 11, 25)) {
+      var wk = Math.floor(Math.round((d - start) / 86400000) / 7);
+      return { key: 'advent', s: SEASONS.advent, week: SEASONS.advent.weeks[wk], n: wk };
+    }
+    return null;
+  }
+  function parseRef(ref) {
+    var m = /^(.+?) (\d+):(\d+)-(\d+)$/.exec(ref);
+    return { book: m[1], chapter: +m[2], from: +m[3], to: +m[4] };
+  }
+  function collectHtml(c) {
+    var k = '<span class="kind">Historic text</span>';
+    var older = '<p class="source">' + k + esc(c.source) + '</p><p>' + esc(c.text) + '</p>' +
+      (c.note ? '<details class="note"><summary>A word in this prayer</summary><p>' + esc(c.note) + '</p></details>' : '');
+    var newer = '<p class="source">' + k + esc(c.source) + ' · Wording modernized by Waterside Press</p><p>' + esc(c.modern) + '</p>';
+    return '<h4>' + esc(c.title) + '</h4><div class="old-only">' + older + '</div><div class="new-only">' + newer + '</div>';
+  }
+  function seasonReading(ref, isGospel, esv) {
+    var r = parseRef(ref), m = isModern();
+    var vs = esv || kjvVerses(r.book, r.chapter, r.from, r.to);
+    var said = function (t) { return '<p class="versicle"><b>Reader</b><span>' + t + '</span></p>'; };
+    var where = (m ? ordinal(r.chapter).toLowerCase() + ' chapter of ' : ordinal(r.chapter) + ' Chapter of ') + esc(bookTitle(r.book)) +
+      ', beginning at the ' + ordinal(r.from).toLowerCase() + ' verse.';
+    var label = ref.replace('-', '–');
+    var out = '<div class="chapter season-reading"><h4>' + (isGospel ? 'The Gospel' : 'The Epistle') + ' · ' + esc(label) + tag(esv ? 'ESV' : 'KJV') + '</h4>';
+    out += '<p class="rubric">The reader announces it:</p>' + said((isGospel ? 'The holy Gospel is written in the ' : 'The Epistle is written in the ') + where);
+    out += '<div class="chapter-text">';
+    vs.forEach(function (v) { out += '<p class="cv"><sup>' + v[0] + '</sup>' + scripture(v[1]) + '</p>'; });
+    out += '</div><p class="rubric endeth">At the end:</p>' + said(isGospel ? (m ? 'Here ends the holy Gospel.' : 'Here endeth the holy Gospel.') : (m ? 'Here ends the Epistle.' : 'Here endeth the Epistle.'));
+    out += '<p class="lesson-tools"><a href="' + esvUrl(ref) + '" rel="noopener">' + esc(label) + (esv ? ' at esv.org' : ' in the ESV') + '</a>' + (esv ? '' : ' <span class="meta">(needs a connection)</span>') + '</p></div>';
+    return out;
+  }
+
   // ── Render the day ──
   var fmt, fmtYear;
   try {
@@ -205,8 +248,10 @@
       var lesson = o === 'morning' ? chapterAt(PLAN.ot, idx) : chapterAt(PLAN.nt, idx);
       return { o: o, psalms: PLAN.psalter[day - 1][oi], lesson: lesson, lessonRef: lesson.book + ' ' + lesson.chapter };
     });
+    var season = seasonOf(current);
     var refs = [];
     plan.forEach(function (p) { p.psalms.forEach(function (x) { refs.push('Psalm ' + x); }); refs.push(p.lessonRef); });
+    if (season) refs.push(season.week.epistle, season.week.gospel);
     var esv = null;
     if (isModern() && esvKey()) {
       if (memo && memo.date === k && refs.every(function (r) { return memo.passages[r] && memo.passages[r].length; })) esv = memo.passages;
@@ -225,7 +270,21 @@
       }).join('');
       slot('lesson-ref').textContent = p.lessonRef;
       slot('lesson').innerHTML = tnote + lessonBlock(p.lesson, p.o === 'morning' ? 'First' : 'Second', esv && esv[p.lessonRef]);
+      if (season) {
+        var sref = p.o === 'morning' ? season.week.epistle : season.week.gospel;
+        slot('season-reading').innerHTML = '<p class="rubric">' + esc(season.s.name) + ': after the lesson is read the ' + (p.o === 'morning' ? 'Epistle' : 'Gospel') + ' appointed for ' + esc(season.week.title.replace(/^The /, 'the ')) + '.</p>' +
+          seasonReading(sref, p.o === 'evening', esv && esv[sref]);
+        slot('season-collect').innerHTML = '<p class="rubric">The collect of the season is said first.</p>' + collectHtml(season.week.collect) +
+          (season.n > 0 ? '<div class="full-only"><p class="rubric">And every day until Christmas Eve, the collect of Advent Sunday:</p>' + collectHtml(season.s.everyDay) + '</div>' : '');
+      } else {
+        slot('season-reading').innerHTML = '';
+        slot('season-collect').innerHTML = '';
+      }
     });
+    var sn = document.querySelector('[data-slot="season-notice"]');
+    sn.innerHTML = season ? '<p class="notice season">' + esc(season.s.name) + ' · ' +
+      esc(isSunday ? season.week.title : 'In the week of ' + season.week.title.replace(/^The /, 'the ')) +
+      '. ' + esc(season.s.about) + '</p>' : '';
     renderHymns();
     document.querySelectorAll('.psalter tbody tr').forEach(function (tr, i) { tr.classList.toggle('today', i === day - 1); });
   }
